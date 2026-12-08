@@ -116,8 +116,8 @@ body .header button { font-weight:600; }
       <form id="eventForm" class="dialog-form"><h2 id="eventHeading">Termin hinzufügen</h2>
         <label>Termin<input id="eventTitle" maxlength="200" required></label>
         <label>📍 Ort (optional)<input id="eventLocation" type="text" maxlength="160" placeholder="z. B. Sportplatz Neuenhaus"></label>
-        <label>Datum<input id="eventDate" type="date" required></label>
-        <label>Uhrzeit<input id="eventTime" type="time"></label>
+        <div>Datum <button type="button" data-event-picker="eventDate" id="eventDateButton"></button><input id="eventDate" type="date" required hidden style="display:none"></div>
+        <div>Uhrzeit <button type="button" data-event-picker="eventTime" id="eventTimeButton">Uhrzeit wählen</button><input id="eventTime" type="time" hidden style="display:none"></div>
         <label>Farbe<select id="eventColor"><option value="#60a5fa">Blau</option><option value="#f472b6">Rosa</option><option value="#fbbf24">Gelb</option><option value="#4ade80">Grün</option><option value="#a78bfa">Lila</option></select></label>
         <div class="modal-footer"><button type="button" id="cancelEvent">Abbrechen</button><button class="primary">Speichern</button></div>
       </form>
@@ -288,7 +288,9 @@ body .header button { font-weight:600; }
   $('taskForm').onsubmit=async e=>{e.preventDefault();const title=$('taskText').value.trim(),person=$('taskPerson').value,icon=$('taskIcon').value;if(!title||!familyPeople.includes(person))return;const saved=await mutation('tasks','POST','',{title:'[Person:'+person+';Bild:'+icon+'] '+title,family_id:familyId});if(saved){$('taskText').value='';activePerson=person;renderTasks()}};
   $('shoppingForm').onsubmit=async e=>{e.preventDefault();const title=$('shoppingText').value.trim();if(!title)return;const saved=await mutation('shopping_items','POST','',{title,family_id:familyId});if(saved)$('shoppingText').value=''};
   $('prevMonth').onclick=()=>{shownMonth=new Date(shownMonth.getFullYear(),shownMonth.getMonth()-1,1);renderFullCalendar()};$('nextMonth').onclick=()=>{shownMonth=new Date(shownMonth.getFullYear(),shownMonth.getMonth()+1,1);renderFullCalendar()};$('thisMonth').onclick=()=>{shownMonth=new Date();renderFullCalendar()};
-  function openEvent(date=dateKey(new Date())){$('eventForm').reset();$('eventDate').value=date;$('eventOverlay').classList.remove('hidden');$('eventTitle').focus()}
+  function updateEventPickerLabels(){const d=$('eventDate').value,t=$('eventTime').value;$('eventDateButton').textContent=d?d.split('-').reverse().join('.')+' · ändern':'Datum wählen';$('eventTimeButton').textContent=t?t+' Uhr':'Uhrzeit wählen (optional)';}
+  $('eventDate').addEventListener('change',updateEventPickerLabels);$('eventTime').addEventListener('change',updateEventPickerLabels);
+  function openEvent(date=dateKey(new Date())){$('eventForm').reset();$('eventDate').value=date;updateEventPickerLabels();$('eventOverlay').classList.remove('hidden');$('eventTitle').focus()}
   $('newEvent').onclick=()=>openEvent();$('cancelEvent').onclick=()=>$('eventOverlay').classList.add('hidden');
   $('eventForm').onsubmit=async e=>{e.preventDefault();const day=$('eventDate').value,time=$('eventTime').value||'12:00',date=new Date(day+'T'+time+':00');if(!Number.isFinite(date.getTime()))return;const saved=await mutation('appointments','POST','',{title:$('eventTitle').value.trim()+($('eventLocation').value.trim()?'\n📍 '+$('eventLocation').value.trim():''),family_id:familyId,starts_at:date.toISOString(),color:$('eventColor').value});if(saved){$('eventOverlay').classList.add('hidden');shownMonth=new Date(date.getFullYear(),date.getMonth(),1);renderFullCalendar()}};
   async function weather(){try{const r=await fetch('https://api.open-meteo.com/v1/forecast?latitude=52.50&longitude=6.97&current=temperature_2m,weather_code&timezone=Europe%2FBerlin');if(!r.ok)throw Error();const j=await r.json(),code=j.current.weather_code;const emoji=code===0?'☀️':code<=3?'⛅':code<=48?'🌫️':code<=67?'🌧️':code<=77?'❄️':'🌦️';$('weather').textContent=emoji+' '+Math.round(j.current.temperature_2m)+'°C'}catch{$('weather').textContent='🌤 Wetter nicht verfügbar'}}
@@ -429,7 +431,7 @@ function morningMaybe(){if(!familyId||$('dashboard').classList.contains('hidden'
  const eligible=el=>desktop()&&el instanceof HTMLInputElement&&['date','time'].includes(el.type)&&!el.disabled&&!el.readOnly;
  // Prevent the native picker on pointerdown, but open only after the click completes.
  document.addEventListener('pointerdown',e=>{if(eligible(e.target)){e.preventDefault()}},true);
- document.addEventListener('click',e=>{if(eligible(e.target)){e.preventDefault();e.stopPropagation();open(e.target)}},true);
+ document.addEventListener('click',e=>{const btn=e.target.closest('[data-event-picker]');if(btn){e.preventDefault();e.stopPropagation();open(document.getElementById(btn.dataset.eventPicker));return}if(eligible(e.target)){e.preventDefault();e.stopPropagation();open(e.target)}},true);
  document.addEventListener('keydown',e=>{if(!target){if(eligible(e.target)&&['Enter',' '].includes(e.key)){e.preventDefault();open(e.target)}return}if(/^\d$/.test(e.key)||['Escape','Backspace','Enter'].includes(e.key)){e.preventDefault();action(({Escape:'cancel',Backspace:'back',Enter:'ok'})[e.key]||e.key)}},true);
 })();
 </script>
