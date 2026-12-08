@@ -211,6 +211,51 @@ body .header button { font-weight:600; }
   function renderWasteCalendar(){const y=shownMonth.getFullYear(),m=shownMonth.getMonth(),first=(new Date(y,m,1).getDay()+6)%7;[...$('calendar').querySelectorAll('.day')].forEach((cell,i)=>{const key=dateKey(new Date(y,m,i-first+1));for(const item of wasteDates.filter(x=>x[0]===key)){const el=document.createElement('div');el.className='event waste-event';el.style.borderLeft='4px solid '+wasteTypes[item[1]][1];el.textContent='🗑 '+wasteTypes[item[1]][0];el.title='Abfuhrkalender AWB';cell.append(el)}})}
 
   function renderFullCalendar(){renderCalendar();renderBirthdayCalendar();renderWasteCalendar()}
+  // Calendar-only idle display. Reuses the existing calendar rendering and access rules.
+  (function(){
+    const idleMs=60000;
+    let lastActivity=Date.now(), active=false, previousMonth=null, previousOverflow='', refreshAt=0;
+    const screen=document.createElement('div');
+    screen.id='calendarIdleScreen';screen.hidden=true;screen.setAttribute('role','button');screen.setAttribute('aria-label','Zur Familienzentrale');screen.tabIndex=0;
+    const heading=document.createElement('h1'), grid=document.createElement('div');
+    grid.className='calendar idle-calendar-grid';screen.append(heading,grid);document.body.append(screen);
+    function allowed(){
+      const dashboard=$('dashboard');
+      return !document.hidden&&!dashboard.classList.contains('hidden')&&!dashboard.classList.contains('child-mode')&&
+        !Array.from(document.querySelectorAll('.overlay')).some(el=>el.getClientRects().length>0)&&
+        !($('radarHomeOverlay')&&!$('radarHomeOverlay').hidden)&&
+        !document.querySelector('dialog[open]')&&
+        !(document.activeElement&&document.activeElement.matches('input,textarea,select,[contenteditable="true"],iframe'));
+    }
+    function sync(){
+      const now=new Date();
+      shownMonth=new Date(now.getFullYear(),now.getMonth(),1);
+      renderFullCalendar();
+      heading.textContent=$('monthLabel').textContent;
+      const nodes=Array.from($('calendar').children).map(el=>el.cloneNode(true));
+      for(const node of nodes){node.removeAttribute('id');node.removeAttribute('title');node.querySelectorAll('[id],[title]').forEach(el=>{el.removeAttribute('id');el.removeAttribute('title')});}
+      grid.replaceChildren(...nodes);refreshAt=Date.now();
+    }
+    function start(){
+      if(active||!allowed())return;
+      previousMonth=shownMonth;previousOverflow=document.body.style.overflow;
+      sync();active=true;screen.hidden=false;document.body.style.overflow='hidden';
+    }
+    function stop(){
+      if(!active)return;
+      active=false;screen.hidden=true;document.body.style.overflow=previousOverflow;
+      if(previousMonth){shownMonth=previousMonth;previousMonth=null;renderFullCalendar();}
+      lastActivity=Date.now();
+    }
+    function activity(e){
+      lastActivity=Date.now();
+      if(active){if(e.type==='pointerdown'||e.type==='touchstart'||e.type==='keydown'||e.type==='click'){e.preventDefault();e.stopImmediatePropagation();stop();}else if(e.type==='mousemove'||e.type==='wheel'){stop();}}
+    }
+    for(const type of ['pointerdown','touchstart','keydown','mousemove','wheel','click','input','focusin'])document.addEventListener(type,activity,{capture:true,passive:false});
+    document.addEventListener('visibilitychange',()=>{lastActivity=Date.now();if(active)stop();});
+    setInterval(()=>{if(active){if(!allowed()){stop();return;}if(Date.now()-refreshAt>=15000)sync();}else if(allowed()&&Date.now()-lastActivity>=idleMs)start();else if(!allowed())lastActivity=Date.now();},500);
+  })();
+
   function renderList(table,listId,items){const root=$(listId);root.replaceChildren();for(const item of items){const row=document.createElement('div');row.className='entry'+(item.completed?' done':'');const checkbox=document.createElement('input');checkbox.type='checkbox';checkbox.checked=item.completed;checkbox.setAttribute('aria-label',item.title+' erledigt');checkbox.onchange=()=>mutation(table,'PATCH','?id=eq.'+encodeURIComponent(item.id)+'&family_id=eq.'+encodeURIComponent(familyId),{completed:checkbox.checked});const label=document.createElement('span');label.textContent=item.title;const del=document.createElement('button');del.textContent='✕';del.setAttribute('aria-label',item.title+' löschen');del.onclick=()=>mutation(table,'DELETE','?id=eq.'+encodeURIComponent(item.id)+'&family_id=eq.'+encodeURIComponent(familyId));row.append(checkbox,label,del);root.append(row)}}
   const familyPeople=['Papa','Mama','Nelio','Miko','Leo'];
   let activePerson='Papa';
@@ -368,5 +413,14 @@ async function loadHistory(){if(!session||!familyId)return;try{history=await api
 setInterval(()=>{if(!document.getElementById('techPage').classList.contains('hidden')){draw();load()}},5000);document.getElementById('techPageButton').addEventListener('click',()=>{draw();load()});
 })();</script><style>.solar-tools{font-size:13px}.solar-tools a{color:var(--fg)}.solar-chart{display:flex;align-items:flex-end;gap:2px;height:65px;margin-bottom:18px}.solar-chart:empty{display:none}</style><style>#radarHomeOverlay{position:fixed;inset:0;z-index:2147483640;background:#172333;display:flex;flex-direction:column;overscroll-behavior:contain}#radarHomeOverlay[hidden]{display:none!important}#radarHomeBar{display:flex;align-items:center;gap:12px;padding:8px 12px;color:white;flex:none}#radarHomeClose{background:#2563eb;color:white;border:0;border-radius:10px;padding:12px 18px;font-size:17px;font-weight:700;cursor:pointer;touch-action:manipulation}#radarHomeMap{width:100%;flex:1;min-height:0;border:0;display:block}</style>
 <div id="radarHomeOverlay" hidden role="dialog" aria-modal="true" aria-label="Live-Regenradar"><div id="radarHomeBar"><button id="radarHomeClose" type="button">🏠 Zur Familienzentrale</button><strong>Live-Regenradar</strong></div><iframe id="radarHomeMap" title="Windy Regenradar Neuenhaus" sandbox="allow-scripts allow-same-origin allow-forms" referrerpolicy="strict-origin-when-cross-origin"></iframe></div>
-<script>(function(){const overlay=document.getElementById('radarHomeOverlay'), map=document.getElementById('radarHomeMap'), open=document.getElementById('radarFullOpen'), close=document.getElementById('radarHomeClose');let prevOverflow='';function show(){if(!overlay.hidden)return;prevOverflow=document.body.style.overflow;document.body.style.overflow='hidden';overlay.hidden=false;map.src=document.getElementById('radarFrame').dataset.src;close.focus()}function hide(){if(overlay.hidden)return;overlay.hidden=true;map.removeAttribute('src');document.body.style.overflow=prevOverflow;open.focus()}open.addEventListener('click',show);close.addEventListener('click',hide);document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!overlay.hidden)hide()});})();</script></body>
+<script>(function(){const overlay=document.getElementById('radarHomeOverlay'), map=document.getElementById('radarHomeMap'), open=document.getElementById('radarFullOpen'), close=document.getElementById('radarHomeClose');let prevOverflow='';function show(){if(!overlay.hidden)return;prevOverflow=document.body.style.overflow;document.body.style.overflow='hidden';overlay.hidden=false;map.src=document.getElementById('radarFrame').dataset.src;close.focus()}function hide(){if(overlay.hidden)return;overlay.hidden=true;map.removeAttribute('src');document.body.style.overflow=prevOverflow;open.focus()}open.addEventListener('click',show);close.addEventListener('click',hide);document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!overlay.hidden)hide()});})();</script><style>
+#calendarIdleScreen{position:fixed;inset:0;z-index:2147483645;background:var(--bg,#f4f6fb);color:var(--fg,#172333);display:flex;flex-direction:column;padding:clamp(12px,2vw,32px);box-sizing:border-box;cursor:pointer;overflow:hidden;touch-action:manipulation}
+#calendarIdleScreen[hidden]{display:none!important}
+#calendarIdleScreen h1{font-size:clamp(24px,3vw,48px);text-align:center;margin:0 0 12px;text-transform:capitalize;flex:none}
+#calendarIdleScreen .idle-calendar-grid{flex:1;min-height:0;margin:0;grid-template-rows:auto;grid-auto-rows:minmax(0,1fr);gap:clamp(4px,.65vw,12px);pointer-events:none}
+#calendarIdleScreen .weekday{font-size:clamp(13px,1.4vw,23px)}
+#calendarIdleScreen .day{min-height:0;padding:clamp(4px,.7vw,12px);overflow:auto;background:var(--card,var(--soft,#fff));}
+#calendarIdleScreen .day strong{font-size:clamp(15px,1.7vw,26px)}
+#calendarIdleScreen .event{font-size:clamp(10px,1.25vw,19px);padding:3px 5px}
+</style></body>
 </html>
