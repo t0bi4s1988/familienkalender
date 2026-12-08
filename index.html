@@ -338,7 +338,7 @@ body .header button { font-weight:600; }
     const standalone=appointments.filter(a=>a.title.startsWith('__wolf_extra__|grade|')).map(a=>{try{return {...a,...JSON.parse(a.title.slice('__wolf_extra__|grade|'.length)),standalone:true}}catch{return null}}).filter(a=>a&&subjects.includes(a.subject));
     const all=[...items,...standalone];
     for(const [id,manage,visible] of [['schoolGradePanel',true,adult],['schoolGradeChild',false,child]]){
-      const root=$(id);if(!visible){root.replaceChildren();return;}
+      const root=$(id);if(!visible){root.replaceChildren();continue;}
       if(root.contains(document.activeElement))continue;
       const oldOpen=new Map(Array.from(root.querySelectorAll('details[data-subject]')).map(d=>[d.dataset.subject,d.open]));
       root.replaceChildren();
