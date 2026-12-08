@@ -243,7 +243,7 @@ body .header button { font-weight:600; }
     }
     function stop(){
       if(!active)return;
-      active=false;screen.hidden=true;document.body.style.overflow=previousOverflow;
+      active=false;screen.hidden=true;screen.classList.remove('idle-dim','idle-blackout');document.body.style.overflow=previousOverflow;
       if(previousMonth){shownMonth=previousMonth;previousMonth=null;renderFullCalendar();}
       lastActivity=Date.now();
     }
@@ -253,7 +253,7 @@ body .header button { font-weight:600; }
     }
     for(const type of ['pointerdown','touchstart','keydown','mousemove','wheel','click','input','focusin'])document.addEventListener(type,activity,{capture:true,passive:false});
     document.addEventListener('visibilitychange',()=>{lastActivity=Date.now();if(active)stop();});
-    setInterval(()=>{if(active){if(!allowed()){stop();return;}if(Date.now()-refreshAt>=15000)sync();}else if(allowed()&&Date.now()-lastActivity>=idleMs)start();else if(!allowed())lastActivity=Date.now();},500);
+    setInterval(()=>{if(active){if(!allowed()){stop();return;}const elapsed=Date.now()-lastActivity;screen.classList.toggle('idle-dim',elapsed>=300000);screen.classList.toggle('idle-blackout',elapsed>=900000);if(Date.now()-refreshAt>=15000)sync();}else if(allowed()&&Date.now()-lastActivity>=idleMs)start();else if(!allowed())lastActivity=Date.now();},500);
   })();
 
   function renderList(table,listId,items){const root=$(listId);root.replaceChildren();for(const item of items){const row=document.createElement('div');row.className='entry'+(item.completed?' done':'');const checkbox=document.createElement('input');checkbox.type='checkbox';checkbox.checked=item.completed;checkbox.setAttribute('aria-label',item.title+' erledigt');checkbox.onchange=()=>mutation(table,'PATCH','?id=eq.'+encodeURIComponent(item.id)+'&family_id=eq.'+encodeURIComponent(familyId),{completed:checkbox.checked});const label=document.createElement('span');label.textContent=item.title;const del=document.createElement('button');del.textContent='✕';del.setAttribute('aria-label',item.title+' löschen');del.onclick=()=>mutation(table,'DELETE','?id=eq.'+encodeURIComponent(item.id)+'&family_id=eq.'+encodeURIComponent(familyId));row.append(checkbox,label,del);root.append(row)}}
@@ -422,5 +422,5 @@ setInterval(()=>{if(!document.getElementById('techPage').classList.contains('hid
 #calendarIdleScreen .day{min-height:0;padding:clamp(4px,.7vw,12px);overflow:auto;background:var(--card,var(--soft,#fff));}
 #calendarIdleScreen .day strong{font-size:clamp(15px,1.7vw,26px)}
 #calendarIdleScreen .event{font-size:clamp(10px,1.25vw,19px);padding:3px 5px}
-</style></body>
+</style><style>#calendarIdleScreen{transition:filter .7s ease}#calendarIdleScreen.idle-dim{filter:brightness(.25)}#calendarIdleScreen.idle-blackout{background:#000!important;filter:none}#calendarIdleScreen.idle-blackout>*{visibility:hidden}</style></body>
 </html>
