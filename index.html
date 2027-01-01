@@ -77,7 +77,7 @@ body .header button { font-weight:600; }
   </main>
   <main id="dashboard" class="shell hidden">
     <header class="header">
-      <div><div id="dateNow" class="muted"></div><div id="clock" class="clock">--:--</div><strong>🏡 Unsere Familienzentrale <span class="pill">Version 5.6 ☀️</span></strong></div>
+      <div><div id="dateNow" class="muted"></div><div id="clock" class="clock">--:--</div><strong>🏡 Unsere Familienzentrale <span class="pill">Version 5.7 ☀️</span></strong></div>
       <div><div id="weather" class="weather">🌤 Wetter wird geladen …</div><div class="muted">Neuenhaus · <span id="themeLabel"></span></div><div class="row" style="margin-top:10px"><button id="themeButton">Design: Automatisch</button><button id="logoutButton">Abmelden</button></div></div>
     </header>
     <nav class="page-nav adult-only" aria-label="Zentrale wechseln"><button id="familyPageButton" type="button" aria-pressed="true">🏡 Familie</button><button id="techPageButton" type="button" aria-pressed="false">⚙️ Technik ›</button></nav>
@@ -286,7 +286,7 @@ body .header button { font-weight:600; }
     }
     for(const type of ['pointerdown','touchstart','keydown','mousemove','wheel','click','input','focusin'])document.addEventListener(type,activity,{capture:true,passive:false});
     document.addEventListener('visibilitychange',()=>{lastActivity=Date.now();if(active)stop();});
-    setInterval(()=>{if(active){if(!allowed()){stop();return;}const elapsed=Date.now()-lastActivity;screen.classList.toggle('idle-dim',elapsed>=300000);screen.classList.toggle('idle-blackout',elapsed>=900000);if(Date.now()-refreshAt>=15000)sync();}else if(allowed()&&Date.now()-lastActivity>=idleMs)start();else if(!allowed())lastActivity=Date.now();},500);
+    setInterval(()=>{if(active){if(!allowed()){stop();return;}const elapsed=Date.now()-lastActivity;screen.classList.toggle('idle-dim',elapsed>=300000);screen.classList.toggle('idle-blackout',elapsed>=30*60*1000);if(Date.now()-refreshAt>=15000)sync();}else if(allowed()&&Date.now()-lastActivity>=idleMs)start();else if(!allowed())lastActivity=Date.now();},500);
   })();
 
   function renderList(table,listId,items){const root=$(listId);root.replaceChildren();for(const item of items){const row=document.createElement('div');row.className='entry'+(item.completed?' done':'');const checkbox=document.createElement('input');checkbox.type='checkbox';checkbox.checked=item.completed;checkbox.setAttribute('aria-label',item.title+' erledigt');checkbox.onchange=()=>mutation(table,'PATCH','?id=eq.'+encodeURIComponent(item.id)+'&family_id=eq.'+encodeURIComponent(familyId),{completed:checkbox.checked});const label=document.createElement('span');label.textContent=item.title;const del=document.createElement('button');del.textContent='✕';del.setAttribute('aria-label',item.title+' löschen');del.onclick=()=>mutation(table,'DELETE','?id=eq.'+encodeURIComponent(item.id)+'&family_id=eq.'+encodeURIComponent(familyId));row.append(checkbox,label,del);root.append(row)}}
